@@ -4,14 +4,14 @@
 //   plan    the planner reads what the robot senses and generates an action chunk that starts at the real robot.
 //           From the second chunk on this is shown as real-time chunking (RTC), one part at a time:
 //             sense   the planner reads what the robot senses;
-//             anchor  the previous chunk's next frames are read relative to the assumed root pose: the planner
-//                     also assumes that the robot reached the commanded root pose, and uses it as the anchor;
+//             anchor  the previous chunk's next frames are read relative to the assumed root position: the planner
+//                     also assumes that the robot reached the commanded root position, and uses it as the anchor;
 //             keep    these frames are copied onto the real robot and kept as the first frames of the new chunk;
 //             blend   the next frames are blended from the previous chunk into the new plan;
 //             new     the remaining frames are newly generated;
-//   switch  the new chunk takes over, and the gap between the assumed and the real root pose is closed;
+//   switch  the new chunk takes over, and the gap between the assumed and the real root position is closed;
 //   derive  the controller derives its reference window from the chunk: one arrow per future frame, starting at the
-//           root pose the robot is assumed to have reached (reference forcing). The robot executes the same arrows
+//           root position the robot is assumed to have reached (reference forcing). The robot executes the same arrows
 //           from where it really is (dashed);
 //   move    the controller executes one step. A small tracking error is added to the gap.
 // "derive" and "move" repeat until the next replan. The figure is schematic: a chunk is drawn with 8 frames and the
@@ -80,7 +80,7 @@
   for (var q = 0; q < NC; q++) chunk(q);
   // How much of frame f in chunk k is newly generated: 0 kept, 1 new.
   function fresh(k, f) { return !k || f > KEEP + BLEND ? 1 : f <= KEEP ? 0 : (f - KEEP) / (BLEND + 1); }
-  // Assumed pose and real robot after t steps of chunk k, t in [0, REPLAN].
+  // Assumed position and real robot after t steps of chunk k, t in [0, REPLAN].
   function assumedAt(k, t) { var P = chunk(k), a = Math.min(REPLAN - 1, Math.floor(t)); return lerp(P[a], P[a + 1], t - a); }
   function robotAt(k, t) { var a = assumedAt(k, t), e = err(k); return { x: a.x + e.x * t / REPLAN, y: a.y + e.y * t / REPLAN }; }
 
@@ -127,7 +127,7 @@
   var gap = el(svg, "line", { stroke: C.muted, "stroke-width": 1.4, "stroke-dasharray": "3 4" });
   var ring = el(svg, "circle", { r: 14, fill: "#fff", stroke: C.cur, "stroke-width": 3.5 });
   var dot = el(svg, "circle", { r: 10, fill: C.ink });
-  var ringLbl = label("assumed root pose", { fill: C.cur, "font-weight": 700 });
+  var ringLbl = label("assumed root position", { fill: C.cur, "font-weight": 700 });
   var dotLbl = label("real robot", { fill: C.ink, "font-weight": 700 });
   var coneLbl = label("depth + proprioception", { fill: "#b56a10", "text-anchor": "start", "font-size": 18 });
 
@@ -149,7 +149,7 @@
   };
   var parts = [new Part("kept", C.cur), new Part("blended", paint(mix(CUR, FRESH, 0.5))), new Part("new", "#b56a10")];
   var STAGE = { sense: 0, anchor: 1, keep: 2, blend: 3, "new": 4 };
-  // RTC copy: the frames to keep are marked in the previous chunk together with their anchor, the assumed root pose,
+  // RTC copy: the frames to keep are marked in the previous chunk together with their anchor, the assumed root position,
   // and the marked group is moved as one piece until the anchor sits on the real robot.
   var rtcG = el(svg, "g", {});
   svg.insertBefore(rtcG, oldC.g);              // under the chunk dots
@@ -267,7 +267,7 @@
       winOp = ph === "derive" ? Math.min(1, u / 0.25) : ph === "move" ? Math.max(0, 1 - u * 1.5) : 0;
     }
 
-    // The reference window at step j: arrows from the assumed pose to the chunk's next frames, and the same arrows
+    // The reference window at step j: arrows from the assumed position to the chunk's next frames, and the same arrows
     // executed from the real robot (dashed). They arc on opposite sides, away from each other.
     if (winOp > 0) {
       var P = chunk(k), a0 = P[j], r0 = robotAt(k, j), off = { x: r0.x - a0.x, y: r0.y - a0.y }, targets = [];
@@ -303,9 +303,9 @@
     // Labels sit to the left of the poses, clear of the arrows: the upper pose is labelled above, the lower one below.
     var apart = Math.sqrt(Math.pow(robot.x - assumed.x, 2) + Math.pow(robot.y - assumed.y, 2)), up = assumed.y <= robot.y;
     rtcG.style.opacity = rtcOn ? 1 : 0;
-    ringLbl.textContent = anchored ? "anchor: assumed root pose" : "assumed root pose";
+    ringLbl.textContent = anchored ? "anchor: assumed root position" : "assumed root position";
     ringLbl.style.opacity = apart > 8 ? 1 : 0;
-    ringLbl.setAttribute("x", Math.max(anchored ? 236 : 170, assumed.x - 16)); ringLbl.setAttribute("y", up ? assumed.y - 22 : assumed.y + 34);
+    ringLbl.setAttribute("x", Math.max(anchored ? 266 : 200, assumed.x - 16)); ringLbl.setAttribute("y", up ? assumed.y - 28 : assumed.y + 34);
     dotLbl.setAttribute("x", robot.x - 14); dotLbl.setAttribute("y", up || apart <= 8 ? robot.y + 32 : robot.y - 20);
 
     var planning = ph === "plan" || ph === "switch" || ph in STAGE;
@@ -315,7 +315,7 @@
       status.textContent =
         ph === "plan" ? "Planner: generates an action chunk" :
         ph === "sense" ? "Planner: replans from what the robot senses" :
-        ph === "anchor" ? "Test-time RTC: next frames are read from the assumed root pose" :
+        ph === "anchor" ? "Test-time RTC: next frames are read from the assumed root position" :
         ph === "keep" ? "Test-time RTC: they are copied onto the real robot and kept" :
         ph === "blend" ? "Test-time RTC: the following frames are blended" :
         ph === "new" ? "Test-time RTC: the remaining frames are newly generated" :

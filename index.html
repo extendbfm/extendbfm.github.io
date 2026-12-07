@@ -200,9 +200,9 @@
 
     <div class="sub" id="rtc">
     <h3>Real-World Deployment without Localization</h3>
-    <p class="narrow">Both ways of steering share one practical problem. At every step the controller receives a reference window, the next frames of the trajectory expressed in the robot's root frame at that step. The trajectory itself, replayed or planned, is laid out in a fixed frame, so deriving each window requires the robot's root pose in that frame, that is, root localization, which we do not want to rely on in real-world deployment.</p>
+    <p class="narrow">Both ways of steering share one practical problem. At every step the controller receives a reference window, the next frames of the trajectory expressed in the robot's root frame at that step. The trajectory itself, replayed or planned, is laid out in a fixed frame, so deriving each window requires the robot's root position and yaw in that frame, that is, root localization, which we do not want to rely on in real-world deployment.</p>
     <div class="summary">
-      <p><strong>Reference forcing.</strong> Instead of measuring the root pose, we assume that the robot has exactly reached the root pose it was last commanded. Each new window is then derived from the trajectory alone, and no localization is needed. The assumption is exact for a controller that tracks perfectly; otherwise the tracking error of each step is carried into the next and adds up as drift. The more accurate the controller, the closer reference forcing comes to localization.</p>
+      <p><strong>Reference forcing.</strong> Instead of measuring them, we assume that the robot has exactly reached the root position, and optionally the root yaw, it was last commanded. Each new window is then derived from the trajectory alone, and no localization is needed. The assumption is exact for a controller that tracks perfectly; otherwise the tracking error of each step is carried into the next and adds up as drift. The more accurate the controller, the closer reference forcing comes to localization.</p>
     </div>
     <div class="anim-card" id="rf-anim">
       <div class="anim-head">
@@ -216,15 +216,15 @@
         <span><i class="sw mv"></i>reference window (one arrow per future frame)</span>
         <span><i class="sw real"></i>real robot</span>
         <span><i class="sw path"></i>path it has walked</span>
-        <span><i class="sw virt"></i>assumed root pose</span>
+        <span><i class="sw virt"></i>assumed root position</span>
       </div>
       <div class="rf-lane">
-        <div class="mode-hd"><div class="k">With root localization</div><div class="def">Each window is re-derived from the measured root pose</div></div>
-        <svg class="rf-svg" id="rf-svg-loc" viewBox="0 0 1000 170" role="img" aria-label="With root localization, every reference window is re-derived from the robot's measured root pose, so tracking errors do not add up."></svg>
+        <div class="mode-hd"><div class="k">With root localization</div><div class="def">Each window is re-derived from the measured root position</div></div>
+        <svg class="rf-svg" id="rf-svg-loc" viewBox="0 0 1000 170" role="img" aria-label="With root localization, every reference window is re-derived from the robot's measured root position, so tracking errors do not add up."></svg>
       </div>
       <div class="rf-lane">
-        <div class="mode-hd"><div class="k">Reference forcing</div><div class="def">Each window assumes the robot reached the commanded root pose</div></div>
-        <svg class="rf-svg" id="rf-svg-rf" viewBox="0 0 1000 232" role="img" aria-label="With reference forcing, every reference window is taken from the trajectory as if the robot had reached the commanded root pose, so tracking errors add up as drift unless the controller is accurate."></svg>
+        <div class="mode-hd"><div class="k">Reference forcing</div><div class="def">Each window assumes the robot reached the commanded root position</div></div>
+        <svg class="rf-svg" id="rf-svg-rf" viewBox="0 0 1000 232" role="img" aria-label="With reference forcing, every reference window is taken from the trajectory as if the robot had reached the commanded root position, so tracking errors add up as drift unless the controller is accurate."></svg>
       </div>
     </div>
     <p class="narrow">Whether reference forcing is sufficient by itself depends on how much accuracy the task requires. In style-centric trajectory replay, the goal is to reproduce the style of the motion rather than to reach exact positions, so a small drift is acceptable. In teleoperation, the human teleoperator watches the robot and keeps adjusting the trajectories, thereby steering the model to complete tasks in a feedback loop. In both cases we apply reference forcing directly. For cases where accuracy is required, the figure below shows how we integrate a high-level planner with our controller.</p>
@@ -242,14 +242,14 @@
         <span><i class="sw mv"></i>reference window (one arrow per future frame)</span>
         <span><i class="sw real"></i>real robot</span>
         <span><i class="sw path"></i>path it has walked</span>
-        <span><i class="sw virt"></i>assumed root pose</span>
+        <span><i class="sw virt"></i>assumed root position</span>
       </div>
       <div class="rf-lane">
         <div class="pl-roles">
           <div class="pl-role" id="pl-role-planner"><span class="k">Planner</span><span class="def">Replan periodically with real-time action chunking applied</span></div>
           <div class="pl-role" id="pl-role-ctrl"><span class="k">Controller</span><span class="def">Track the assigned action chunk step by step with reference forcing</span></div>
         </div>
-        <svg class="rf-svg" id="pl-svg" viewBox="0 0 1000 290" role="img" aria-label="The planner generates an action chunk that starts at the real robot. The controller tracks it step by step, deriving each reference window from the chunk as if the robot had reached the commanded root pose. At every replan the planner generates a new chunk from what the robot senses, keeping the first frames of the previous chunk and blending them into the new ones."></svg>
+        <svg class="rf-svg" id="pl-svg" viewBox="0 0 1000 290" role="img" aria-label="The planner generates an action chunk that starts at the real robot. The controller tracks it step by step, deriving each reference window from the chunk as if the robot had reached the commanded root position. At every replan the planner generates a new chunk from what the robot senses, keeping the first frames of the previous chunk and blending them into the new ones."></svg>
       </div>
     </div>
     </div>
@@ -306,7 +306,7 @@
 </footer>
 
 <script src="assets/site.js?v=4"></script>
-<script src="assets/rtc-anim.js?v=22"></script>
-<script src="assets/planner-anim.js?v=11"></script>
+<script src="assets/rtc-anim.js?v=23"></script>
+<script src="assets/planner-anim.js?v=12"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 // frames of the trajectory, relative to the robot's root. Both rows start from the same window, execute one step,
 // and then need the next window:
 //   row 1 (root localization)  measures where the robot really is and re-derives the window from there;
-//   row 2 (reference forcing)  assumes the robot reached the root pose it was commanded, so the window comes from
+//   row 2 (reference forcing)  assumes the robot reached the root position it was commanded, so the window comes from
 //                              the trajectory alone and is executed from wherever the robot actually stands.
 // Both rows get the same tracking error at every step. In row 1 it is corrected by the next window; in row 2 it is
 // carried forward and adds up. The slider scales that error: with a perfect controller the two rows coincide.
@@ -32,7 +32,7 @@
   }
   function put(e, p) { e.setAttribute("cx", p.x); e.setAttribute("cy", p.y); }
   // Root-pose labels end just right of the root, so the arrows leaving it stay clear of the text.
-  function at(t, x, y) { t.setAttribute("x", Math.max(196, x + 30)); t.setAttribute("y", y); }
+  function at(t, x, y) { t.setAttribute("x", Math.max(226, x + 30)); t.setAttribute("y", y); }
   function lerp(a, b, u) { return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }; }
   function pts(list) { return list.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" "); }
 
@@ -59,7 +59,7 @@
     this.path = el(svg, "polyline", { fill: "none", stroke: C.ink, "stroke-opacity": 0.42, "stroke-width": 2.6, "stroke-linejoin": "round", "stroke-linecap": "round" });
     this.winG = el(svg, "g", {});
   }
-  // A window is drawn as one arrow per future frame, from the root pose to that frame, with a dot on each target.
+  // A window is drawn as one arrow per future frame, from the root position to that frame, with a dot on each target.
   // The arrows arc to one side of the path (side 1 above, -1 below), the further frames higher, so that they stay apart.
   Lane.prototype.addWindow = function (dashed, side) {
     var w = { arrows: [], dots: [], side: side || 1 }, i, a;
@@ -90,7 +90,7 @@
   var winA = A.addWindow(false);
   var fix = el(svgLoc, "circle", { r: 22, fill: "none", stroke: C.ink, "stroke-width": 1.6, "stroke-dasharray": "4 5" });
   var dotA = el(svgLoc, "circle", { r: 10, fill: C.ink });
-  var fixLbl = label(svgLoc, "measured root pose", { fill: C.ink, "font-weight": 700, "text-anchor": "end" });
+  var fixLbl = label(svgLoc, "measured root position", { fill: C.ink, "font-weight": 700, "text-anchor": "end" });
 
   // ----- row 2: reference forcing -----
   var B = new Lane(svgRf, 80);
@@ -100,7 +100,7 @@
   var winB = B.addWindow(false), winCopy = B.addWindow(true, -1);
   var ring = el(svgRf, "circle", { r: 14, fill: "#fff", stroke: C.ring, "stroke-width": 3.5 });
   var dotB = el(svgRf, "circle", { r: 10, fill: C.ink });
-  var ringLbl = label(svgRf, "assumed root pose", { fill: C.ring, "font-weight": 700, "text-anchor": "end" });
+  var ringLbl = label(svgRf, "assumed root position", { fill: C.ring, "font-weight": 700, "text-anchor": "end" });
   var dotLbl = label(svgRf, "real robot", { fill: C.ink, "font-weight": 700, "text-anchor": "end" });
   var gapLbl = label(svgRf, "drift: tracking errors added up", { "font-size": 18, "text-anchor": "end" });
 
@@ -115,7 +115,7 @@
     var k = st.k, moving = st.phase === "move", u = moving ? st.u * st.u * (3 - 2 * st.u) : 0;
     var k1 = Math.min(k + 1, N), show = moving ? Math.max(0, 1 - st.u * 1.5) : 1, i, list;
 
-    // Row 1: the arrows run from the measured pose to the trajectory's next frames.
+    // Row 1: the arrows run from the measured position to the trajectory's next frames.
     var ra = moving ? lerp(robotLoc(k, s), robotLoc(k1, s), u) : robotLoc(k, s);
     for (list = [], i = 0; i <= k; i++) list.push(robotLoc(i, s));
     A.path.setAttribute("points", pts(list.concat([ra])));
@@ -125,7 +125,7 @@
     fix.style.opacity = fixLbl.style.opacity = moving ? 0 : 1;
     at(fixLbl, ra.x, ra.y - 38);
 
-    // Row 2: the arrows run from the assumed pose (the trajectory's own frame) to the next frames,
+    // Row 2: the arrows run from the assumed position (the trajectory's own frame) to the next frames,
     // and the robot executes the same arrows from where it really is (dashed, drawn below the path).
     var a0 = frameAt(k, B.yc), rb0 = robotRf(k, s), off = { x: rb0.x - a0.x, y: rb0.y - a0.y };
     var aNow = moving ? lerp(a0, frameAt(k1, B.yc), u) : a0, rb = moving ? lerp(rb0, robotRf(k1, s), u) : rb0;
