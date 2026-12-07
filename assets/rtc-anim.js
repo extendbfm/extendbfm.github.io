@@ -1,18 +1,21 @@
-// Closed-loop deployment with dots only (top-down view). Numbers follow stairs-deploy (assets/control.json):
-// a new plan every 10 control ticks (0.2 s), each plan 51 ticks (1 s), its first 16 ticks copied from the
-// current plan and the next 10 blended. Each humanoid is one point: the real robot (black) and the position the
-// controller assumes (blue ring), which is always the current point of the plan. The arrow is the next move the
-// BFM is asked to make; it is relative, so the real robot makes the same move from where it actually is.
+// Closed-loop deployment with dots only (top-down view, drawn in the physical world).
+// Numbers follow stairs-deploy (assets/control.json): a new plan every 10 control ticks (0.2 s), each plan
+// 51 ticks (1 s), its first 16 ticks taken from the current plan (RTC) and the next 10 blended.
+// Every new plan starts at the real robot: the planner works from the robot's camera and proprioception, and the
+// old plan's next 16 frames are re-expressed relative to the robot at the request frame. That re-expression needs
+// the robot's position inside the old plan; reference forcing supplies it (the old plan's point at that frame).
+// Between replans the robot tracks the plan with a small error, which opens a gap to the assumed position
+// (blue ring); the next plan starts from the robot again, so the gap does not accumulate.
 (function () {
   var svg = document.getElementById("rf-svg");
   if (!svg) return;
   var NS = "http://www.w3.org/2000/svg";
-  var HZ = 50, REPLAN = 10, CHUNK = 51, PREFIX = 16, BLEND = 10, AHEAD = 12;
-  var LOOP = 190, SPEED = 0.12, SHOW_NEW = 6;          // shown at 12% of real speed
+  var HZ = 50, REPLAN = 10, CHUNK = 51, PREFIX = 16, BLEND = 10;
+  var LOOP = 190, SPEED = 0.12, SHOW_NEW = 7;          // shown at 12% of real speed
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var css = getComputedStyle(document.documentElement);
   function col(name, fb) { var v = css.getPropertyValue(name).trim(); return v || fb; }
-  var C = { ink: col("--ink", "#1d1d1b"), muted: col("--muted", "#6b6a66"), plan: "#2f6fbf", fresh: "#e08a1e", arrow: col("--accent", "#b5443a") };
+  var C = { ink: col("--ink", "#1d1d1b"), muted: col("--muted", "#6b6a66"), plan: "#2f6fbf", fresh: "#e08a1e" };
 
   function el(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -25,93 +28,107 @@
     t.textContent = s;
     return t;
   }
-  var defs = el("defs", {});
-  function marker(id, color) {
-    var m = el("marker", { id: id, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto" }, defs);
-    el("path", { d: "M0,0 L10,5 L0,10 z", fill: color }, m);
-  }
-  marker("rf-ar", C.arrow); marker("rf-ar2", C.ink);
 
-  // ----- path: x advances with time, y wanders; plan k is requested at tick 10k -----
-  var X0 = 60, VX = 4.6, YC = 250;
-  function X(tk) { return X0 + tk * VX; }
-  function base(tk) { return YC + 34 * Math.sin(tk / 26); }
-  function wiggle(k) { return 46 * Math.sin(1.9 * k + 0.4); }
-  function own(k, tk) { var s = Math.max(0, tk - REPLAN * k - PREFIX) / (CHUNK - PREFIX); return base(tk) + wiggle(k) * s * s; }
-  var memo = {};
-  function planY(k, tk) {
-    var key = k + ":" + tk;
-    if (key in memo) return memo[key];
-    var f = tk - REPLAN * k, y;
-    if (k === 0) y = own(0, tk);
-    else if (f < PREFIX) y = planY(k - 1, tk);
-    else if (f < PREFIX + BLEND) { var w = (f - PREFIX + 1) / (BLEND + 1); w = w * w * w * (10 + w * (-15 + 6 * w)); y = (1 - w) * planY(k - 1, tk) + w * own(k, tk); }
-    else y = own(k, tk);
-    return (memo[key] = y);
+  // ----- the course the planner aims for (what the robot sees), and per-plan tracking errors -----
+  var X0 = 60, VX = 4.6, YC = 245;
+  function course(tk) { return { x: X0 + tk * VX, y: YC + 34 * Math.sin(tk / 26) }; }
+  function err(k) { return { x: 5 * Math.sin(2.3 * k + 1), y: 19 * Math.cos(1.7 * k + 0.5) }; }   // error over one cycle
+
+  // plan k: requested at tick c = 10k, starts at the robot R(c).
+  //  frames 0..15: the old plan's next frames, same shape, translated so they start at the robot (RTC)
+  //  frames 16..25: blend into the new motion; frames 26..50: new motion back toward the course
+  var plans = [], robotAt = [];
+  function plan(k) {
+    if (plans[k]) return plans[k];
+    var c = REPLAN * k, P = [];
+    var start = k === 0 ? course(0) : robotPos(c);
+    var prev = k === 0 ? null : plan(k - 1);
+    for (var f = 0; f < CHUNK; f++) {
+      var tk = c + f, crs = course(tk), np = { x: crs.x, y: crs.y };
+      // new motion: leaves the robot and settles back onto the course
+      var s = Math.min(1, f / 30), sm = s * s * (3 - 2 * s);
+      np = { x: start.x + (crs.x - course(c).x), y: (1 - sm) * (start.y + crs.y - course(c).y) + sm * crs.y };
+      var p;
+      if (!prev || f >= PREFIX + BLEND) p = np;
+      else {
+        var o0 = prev[c - REPLAN * (k - 1)], o = prev[tk - REPLAN * (k - 1)];
+        var cp = { x: start.x + (o.x - o0.x), y: start.y + (o.y - o0.y) };   // old shape, from the robot
+        if (f < PREFIX) p = cp;
+        else if (f < PREFIX + BLEND) { var w = (f - PREFIX + 1) / (BLEND + 1); w = w * w * w * (10 + w * (-15 + 6 * w)); p = { x: (1 - w) * cp.x + w * np.x, y: (1 - w) * cp.y + w * np.y }; }
+        else p = np;
+      }
+      P.push(p);
+    }
+    return (plans[k] = P);
   }
-  // the real robot: the plan's point plus a small offset that is never measured
-  function drift(t) { var g = 1 - Math.exp(-t / 35); return { x: -g * (22 + 8 * Math.sin(t / 21)), y: g * (46 + 12 * Math.sin(t / 15)) }; }
+  // the robot tracks plan k with an error that grows over the cycle
+  function robotPos(t) {
+    if (robotAt[t]) return robotAt[t];
+    var k = Math.floor((t - 1) / REPLAN); if (t === 0) return course(0);
+    var c = REPLAN * k, P = plan(k), e = err(k), a = (t - c) / REPLAN;
+    var p = { x: P[t - c].x + e.x * a, y: P[t - c].y + e.y * a };
+    return (robotAt[t] = p);
+  }
+  function active(t) { return t === 0 ? 0 : Math.floor(t / REPLAN); }
 
   var status = text(20, 34, "", { "font-size": 20, fill: C.ink, "font-weight": 700 });
   var status2 = text(20, 60, "", { "font-size": 16 });
-  var trail = el("g", {}), oldG = el("g", {}), planG = el("g", {});
+  var courseG = el("g", {}), trail = el("g", {}), oldG = el("g", {}), planG = el("g", {});
+  var link = el("line", { stroke: C.fresh, "stroke-width": 1.5, "stroke-dasharray": "3 3" });
   var gap = el("line", { stroke: C.muted, "stroke-width": 1.2, "stroke-dasharray": "3 4" });
-  var gapLbl = text(0, 0, "gap: never measured, never used", { "font-size": 13 });
-  var arrowV = el("line", { stroke: C.arrow, "stroke-width": 3, "marker-end": "url(#rf-ar)" });
-  var arrowR = el("line", { stroke: C.arrow, "stroke-width": 3, "marker-end": "url(#rf-ar)", opacity: 0.85 });
   var ring = el("circle", { r: 15, fill: "#fff", stroke: C.plan, "stroke-width": 3.5 });
   var dot = el("circle", { r: 12, fill: C.ink });
+  var halo = el("circle", { r: 24, fill: "none", stroke: C.fresh, "stroke-width": 3, opacity: 0 });
   var ringLbl = text(0, 0, "assumed position", { fill: C.plan, "font-weight": 700 });
-  var ringLbl2 = text(0, 0, "= current point of the plan", { "font-size": 14, fill: C.plan });
+  var ringLbl2 = text(0, 0, "= the plan's current point", { "font-size": 14, fill: C.plan });
   var dotLbl = text(0, 0, "real robot", { fill: C.ink, "font-weight": 700 });
-  var dotLbl2 = text(0, 0, "position not measured", { "font-size": 14 });
+  var dotLbl2 = text(0, 0, "every new plan starts here", { "font-size": 14 });
+
+  // faint course line: where the robot should go, as the planner sees it
+  for (var q = 0; q <= LOOP + CHUNK; q += 3) { var cq = course(q); if (cq.x < 990) el("circle", { cx: cq.x, cy: cq.y, r: 1.6, fill: "#e2dfd8" }, courseG); }
 
   var tick = 0, playing = !reduce, last = null, acc = 0;
   var clock = document.getElementById("rf-clock"), btn = document.getElementById("rf-play");
 
-  function dots(g, k, from, to, color, r, hollow) {
+  function dots(g, P, c, from, to, color, r, hollow) {
     g.innerHTML = "";
-    for (var tk = from; tk <= to; tk++) if (tk % 2 === 0 && X(tk) < 990)
-      el("circle", hollow ? { cx: X(tk), cy: planY(k, tk), r: r, fill: "none", stroke: color, "stroke-width": 1.6 }
-                          : { cx: X(tk), cy: planY(k, tk), r: r, fill: color }, g);
+    for (var tk = from; tk <= to; tk++) {
+      if (tk % 2 || tk - c >= P.length) continue;
+      var p = P[tk - c]; if (p.x > 990) continue;
+      el("circle", hollow ? { cx: p.x, cy: p.y, r: r, fill: "none", stroke: color, "stroke-width": 1.6 } : { cx: p.x, cy: p.y, r: r, fill: color }, g);
+    }
   }
-  function line(l, x1, y1, x2, y2) { l.setAttribute("x1", x1); l.setAttribute("y1", y1); l.setAttribute("x2", x2); l.setAttribute("y2", y2); }
 
   function draw(t) {
-    var k = Math.floor(t / REPLAN), since = t % REPLAN, fresh = k > 0 && since < SHOW_NEW;
-    var end = REPLAN * k + CHUNK - 1;
+    var k = active(t), c = REPLAN * k, P = plan(k), since = t - c, fresh = k > 0 && since < SHOW_NEW;
+    var r = robotPos(t), a = P[since];
     oldG.innerHTML = "";
-    if (fresh) dots(oldG, k - 1, t, REPLAN * (k - 1) + CHUNK - 1, C.plan, 7.5, true);
-    dots(planG, k, t, end, fresh ? C.fresh : C.plan, 4.6, false);
-
-    var px = X(t), py = planY(k, t), dd = drift(t), rx = px + dd.x, ry = py + dd.y;
-    // real trail: where the robot actually went
+    if (fresh) dots(oldG, plan(k - 1), c - REPLAN, t, c - REPLAN + CHUNK - 1, C.plan, 7.5, true);
+    dots(planG, P, c, t, c + CHUNK - 1, fresh ? C.fresh : C.plan, 4.6, false);
     trail.innerHTML = "";
-    for (var q = Math.max(0, t - 60); q < t; q += 3) {
-      var kq = Math.floor(q / REPLAN), dq = drift(q);
-      el("circle", { cx: X(q) + dq.x, cy: planY(kq, q) + dq.y, r: 3, fill: "#bdbab2" }, trail);
-    }
-    // next move: from the plan point to a few ticks ahead; the same relative move at the real robot
-    var ax = X(t + AHEAD) - px, ay = planY(k, t + AHEAD) - py, s = 2.2;
-    line(arrowV, px, py, px + ax * s, py + ay * s);
-    line(arrowR, rx, ry, rx + ax * s, ry + ay * s);
-    line(gap, rx, ry, px, py);
-    ring.setAttribute("cx", px); ring.setAttribute("cy", py);
-    dot.setAttribute("cx", rx); dot.setAttribute("cy", ry);
-    var lx = Math.max(20, Math.min(px - 60, 760));
-    ringLbl.setAttribute("x", lx); ringLbl.setAttribute("y", py - 62);
-    ringLbl2.setAttribute("x", lx); ringLbl2.setAttribute("y", py - 44);
-    dotLbl.setAttribute("x", Math.max(20, Math.min(rx - 40, 760))); dotLbl.setAttribute("y", ry + 48);
-    dotLbl2.setAttribute("x", Math.max(20, Math.min(rx - 40, 760))); dotLbl2.setAttribute("y", ry + 66);
-    gapLbl.setAttribute("x", Math.max(20, Math.min(px - 250, 600))); gapLbl.setAttribute("y", (py + ry) / 2 + 5);
-    gapLbl.style.opacity = t > 25 ? 1 : 0;
+    for (var q = Math.max(1, t - 60); q < t; q += 3) { var rq = robotPos(q); el("circle", { cx: rq.x, cy: rq.y, r: 3, fill: "#bdbab2" }, trail); }
+
+    // at a replan, show where the old plan thought the robot was (its point at this frame) and the robot itself
+    var old = fresh ? plan(k - 1)[c - REPLAN * (k - 1)] : null;
+    if (fresh) { link.setAttribute("x1", old.x); link.setAttribute("y1", old.y); link.setAttribute("x2", r.x); link.setAttribute("y2", r.y); }
+    link.style.opacity = fresh ? 1 : 0;
+    halo.setAttribute("cx", r.x); halo.setAttribute("cy", r.y); halo.setAttribute("opacity", fresh ? 1 - since / SHOW_NEW : 0);
+    gap.setAttribute("x1", r.x); gap.setAttribute("y1", r.y); gap.setAttribute("x2", a.x); gap.setAttribute("y2", a.y);
+    ring.setAttribute("cx", a.x); ring.setAttribute("cy", a.y);
+    dot.setAttribute("cx", r.x); dot.setAttribute("cy", r.y);
+    var lx = Math.max(20, Math.min(a.x - 60, 760));
+    ringLbl.setAttribute("x", lx); ringLbl.setAttribute("y", Math.min(a.y, r.y) - 50);
+    ringLbl2.setAttribute("x", lx); ringLbl2.setAttribute("y", Math.min(a.y, r.y) - 32);
+    var dx = Math.max(20, Math.min(r.x - 60, 760));
+    dotLbl.setAttribute("x", dx); dotLbl.setAttribute("y", Math.max(a.y, r.y) + 46);
+    dotLbl2.setAttribute("x", dx); dotLbl2.setAttribute("y", Math.max(a.y, r.y) + 64);
 
     if (fresh) {
-      status.textContent = "A new plan arrives (every 0.2 s)";
-      status2.textContent = "It starts exactly on the old plan (rings), so the next move does not jump.";
+      status.textContent = "Every 0.2 s, a new plan starts from the robot itself";
+      status2.textContent = "Its start copies the old plan's shape (rings) for a smooth handover; the rest follows what the robot sees now.";
     } else {
       status.textContent = "The robot follows the current plan";
-      status2.textContent = "The arrow (next move) is relative, so the real robot makes the same move from where it actually is.";
+      status2.textContent = "Small tracking errors open a gap to the assumed position; the next plan starts from the robot again.";
     }
     if (clock) clock.textContent = "t = " + (t / HZ).toFixed(2) + " s";
   }
@@ -132,7 +149,7 @@
     btn.setAttribute("aria-label", playing ? "Pause" : "Play");
     if (playing) requestAnimationFrame(frame);
   });
-  if (reduce) { tick = 74; btn.textContent = "Play"; }
+  if (reduce) { tick = 72; btn.textContent = "Play"; }
   draw(tick);
   new IntersectionObserver(function (e) {
     var vis = e[0].isIntersecting;

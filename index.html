@@ -200,22 +200,21 @@
         <div class="anim-legend">
           <span><i class="sw dot cur"></i>current plan</span>
           <span><i class="sw dot new"></i>new plan</span>
-          <span><i class="sw dot old"></i>plan being replaced</span>
-          <span><i class="sw real"></i>real robot</span>
+          <span><i class="sw dot old"></i>old plan</span>
+          <span><i class="sw real"></i>real robot (where every plan starts)</span>
           <span><i class="sw virt"></i>assumed position</span>
-          <span><i class="sw mv"></i>next move</span>
         </div>
         <div class="anim-clock" id="rf-clock">t = 0.00 s</div>
       </div>
       <svg id="rf-svg" viewBox="0 0 1000 400" role="img" aria-label="Animation of action chunking and reference forcing">
         <title>Action chunks and reference forcing</title>
       </svg>
-      <p class="caption anim-cap">Top-down view, slowed down about eight times. Each robot is drawn as a single point. The size of the gap between the real and the assumed position is illustrative.</p>
+      <p class="caption anim-cap">Top-down view, slowed down about eight times. Each robot is drawn as a single point, and the faint line is the course the planner aims for. The sizes of the tracking errors are illustrative.</p>
     </div>
     <div class="summary">
       <p><strong>1. Plan ahead.</strong> Every 0.2&nbsp;s, the planner looks at the camera image and the robot's recent motion and plans the next 1&nbsp;s of motion. The BFM follows this plan 50 times per second, and the planner runs in the background so the BFM never waits for it.</p>
-      <p><strong>2. Switch plans without jerks.</strong> A new plan starts with the part of the old plan that the robot is about to execute (its first 0.32&nbsp;s are copied) and then turns smoothly into its own motion. Switching from one plan to the next therefore never makes the target jump.</p>
-      <p><strong>3. No position sensor needed (reference forcing).</strong> To follow a plan, the controller must know where the robot is now, but the robot can only measure its orientation and joint angles, not its position in the room. We therefore simply set its position to the current point of the plan (the blue ring). This works because both models only use positions relative to the robot. The BFM is told how to move next from where it is (the arrow), and the real robot makes that same move from wherever it actually is. The planner sees the terrain through the robot's own camera, so each new plan again starts from what the robot actually sees. The gap between the assumed and the real position is never used by either model.</p>
+      <p><strong>2. Every plan starts from the robot.</strong> Each new plan is generated from the robot's own current state: what its camera sees and how its body has moved. The loop is therefore closed. Small tracking errors of the previous plan do not carry over, because the next plan begins where the robot actually is.</p>
+      <p><strong>3. Reference forcing joins consecutive plans.</strong> To switch plans without a jerk, the first 0.32&nbsp;s of the new plan copy the part of the old plan the robot is about to execute, expressed relative to the robot at the moment the new plan is requested (real-time chunking). That requires knowing where the robot is within the old plan, which would normally need a position sensor; the robot only measures its orientation and joint angles. Reference forcing fills this gap: the robot's position is taken to be the old plan's point at that moment, and the BFM uses the same assumed position as the origin of its relative commands. Since everything else is measured on the robot itself, the gap between the assumed and the true position stays small and is reset with every new plan.</p>
     </div>
     </div>
 
@@ -270,6 +269,6 @@
 </footer>
 
 <script src="assets/site.js"></script>
-<script src="assets/rtc-anim.js?v=12"></script>
+<script src="assets/rtc-anim.js?v=14"></script>
 </body>
 </html>
