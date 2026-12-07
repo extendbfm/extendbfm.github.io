@@ -78,9 +78,9 @@
     ["Behavior foundation models", [
       ["SONIC", "–", 90.1, 2.4, 28.8], ["BFM-Zero", "–", 58.6, 0.0, 10.7], ["ScaleBFM", "–", 99.4, 10.4, 38.6]]],
     ["Perceptive and interaction controllers", [
-      ["Perceptive BFM", "H", 1.3, 0.0, 0.3], ["NEXUS", "D", 91.2, 7.7, 35.3], ["ViBe", "RGB", 58.6, 54.3, 13.4],
-      ["OmniContact", "O, C", null, null, 39.2]]],
-    ["Ours", [["ExtendBFM", "C", 98.8, 98.5, 63.6, true]]]
+      ["Perceptive BFM", "Height Map", 1.3, 0.0, 0.3], ["NEXUS", "Depth", 91.2, 7.7, 35.3], ["ViBe", "RGB Image", 58.6, 54.3, 13.4],
+      ["OmniContact", "Object State,\nContact Label", null, null, 39.2]]],
+    [null, [["ExtendBFM", "Contact Label", 98.8, 98.5, 63.6, true, "\u2020"]]]
   ];
   var tbody = document.querySelector("#srtable tbody");
   function cell(v) {
@@ -92,13 +92,18 @@
     return td;
   }
   groups.forEach(function (g) {
-    var gr = document.createElement("tr"); gr.className = "grp";
-    // Empty metric cells keep the column separators running through the group rows.
-    gr.innerHTML = '<td colspan="2">' + g[0] + "</td><td></td><td></td><td></td>"; tbody.appendChild(gr);
+    if (g[0]) {
+      var gr = document.createElement("tr"); gr.className = "grp";
+      // Empty metric cells keep the column separators running through the group rows.
+      gr.innerHTML = '<td colspan="2">' + g[0] + "</td><td></td><td></td><td></td>"; tbody.appendChild(gr);
+    }
     g[1].forEach(function (r) {
       var tr = document.createElement("tr"); if (r[5]) tr.className = "ours";
       var m = document.createElement("td"); m.className = "m"; m.textContent = r[0]; tr.appendChild(m);
-      var i = document.createElement("td"); i.className = "inputs"; i.textContent = r[1]; tr.appendChild(i);
+      var i = document.createElement("td"); i.className = r[1] === "–" ? "inputs none" : "inputs"; i.textContent = r[1];
+      // Optional footnote mark, explained in the table caption.
+      if (r[6]) { var fn = document.createElement("sup"); fn.className = "fn"; fn.textContent = r[6]; i.appendChild(fn); }
+      tr.appendChild(i);
       tr.appendChild(cell(r[2])); tr.appendChild(cell(r[3])); tr.appendChild(cell(r[4]));
       tbody.appendChild(tr);
     });
