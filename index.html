@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/poster/highlight.jpg">
-<link rel="stylesheet" href="assets/style.css?v=12">
+<link rel="stylesheet" href="assets/style.css?v=13">
 </head>
 <body class="is-loading">
 
@@ -119,14 +119,21 @@
 
   <section class="block" id="interface">
     <h2>Control Interface Extension</h2>
-    <div class="card-media pair"><video data-src="assets/video/contact_sim.mp4" poster="assets/poster/contact_sim.jpg" muted loop playsinline></video></div>
-    <p class="caption pair-cap">Simulation. Top: box lifting with the hand labels set (left) or cleared (right). Bottom: sitting with the pelvis label set (left) or cleared (right); the seat is removed halfway.</p>
+    <div class="two grids">
+      <figure class="grid-fig">
+        <div class="card-media"><video data-src="assets/video/contact_sim.mp4" poster="assets/poster/contact_sim.jpg" muted loop playsinline></video></div>
+        <figcaption class="caption">Simulation</figcaption>
+      </figure>
+      <figure class="grid-fig">
+        <div class="card-media"><video data-src="assets/video/contact_real.mp4" poster="assets/poster/contact_real.jpg" muted loop playsinline></video></div>
+        <figcaption class="caption">Real Unitree G1</figcaption>
+      </figure>
+    </div>
+    <p class="caption grids-cap">In each grid, the top row is box lifting and the bottom row is sitting. Contact labels are set in the left column and cleared in the right column; the seat is removed halfway.</p>
     <div class="summary">
       <p>A kinematic reference states where the body should be, but not whether it should touch, push, or bear weight on its surroundings. Exposing the object state would provide this information, but would tie the controller to particular objects and pose estimators. ExtendBFM instead keeps the controller humanoid-centric. The actor observes only onboard proprioception, and the specification consists of target poses of 15 links over the next 0.1&nbsp;s, or of only six links in the Sparse-6 mode, together with binary contact labels for the pelvis, both wrists, and both feet. The labels state when and where contact is expected without revealing what is touched, so one interface serves every terrain and object.</p>
-      <p>The labels change how the robot interacts with the world. In each pair the robot receives the same reference motion, and only the contact labels differ. With the hand labels set, the robot grips the box and carries it; without them, it reaches for the box but does not lift it. With the pelvis label set, the robot rests its weight on the seat and drops when the seat is removed; without it, the robot holds the squat on its own legs. The same behavior appears in simulation (above) and on the real Unitree G1 (below). In simulation the effect of the hand labels depends on the clip: across 50 box-lifting clips the box was lifted in 27 with the labels and in 24 without them, and the clip shown is one where the labels decide the lift consistently (lifted in 5 of 5 runs with them, in 1 of 5 without).</p>
+      <p>The labels change how the robot interacts with the world. In each pair the robot receives the same reference motion, and only the contact labels differ. With the hand labels set, the robot grips the box and carries it; without them, it reaches for the box but does not lift it. With the pelvis label set, the robot rests its weight on the seat and drops when the seat is removed; without it, the robot holds the squat on its own legs. The same behavior appears in simulation (left) and on the real Unitree G1 (right). In simulation the effect of the hand labels depends on the clip: across 50 box-lifting clips the box was lifted in 27 with the labels and in 24 without them, and the clip shown is one where the labels decide the lift consistently (lifted in 5 of 5 runs with them, in 1 of 5 without).</p>
     </div>
-    <div class="card-media pair"><video data-src="assets/video/contact_real.mp4" poster="assets/poster/contact_real.jpg" muted loop playsinline></video></div>
-    <p class="caption pair-cap">Real Unitree G1, same layout: box lifting (top) and sitting (bottom), contact labels set (left) or cleared (right).</p>
   </section>
 
   <section class="block" id="experiments">
