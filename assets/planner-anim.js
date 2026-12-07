@@ -308,8 +308,8 @@
     ringLbl.setAttribute("x", Math.max(anchored ? 236 : 170, assumed.x - 16)); ringLbl.setAttribute("y", up ? assumed.y - 22 : assumed.y + 34);
     dotLbl.setAttribute("x", robot.x - 14); dotLbl.setAttribute("y", up || apart <= 8 ? robot.y + 32 : robot.y - 20);
 
-    var planning = ph === "plan" || ph === "switch" || ph in STAGE, holding = ph === "hold";
-    if (rolePlanner) rolePlanner.classList.toggle("on", planning || holding);
+    var planning = ph === "plan" || ph === "switch" || ph in STAGE;
+    if (rolePlanner) rolePlanner.classList.toggle("on", planning);
     if (roleCtrl) roleCtrl.classList.toggle("on", !planning);
     if (status) {
       status.textContent =
@@ -321,8 +321,7 @@
         ph === "new" ? "Test-time RTC: the remaining frames are newly generated" :
         ph === "switch" ? "Planner: the new chunk takes over" :
         ph === "derive" ? "Controller: derives the reference window from the chunk" :
-        ph === "move" ? "Controller: executes one step" :
-        "The gap is closed at every replan, so it does not build up";
+        "Controller: executes one step";                      // "move", and the short pause before the loop restarts
     }
   }
 
@@ -338,7 +337,7 @@
     if (st.phase === "switch") return k < 2 ? 0.9 : 0.5;
     if (st.phase === "derive") return k === 0 ? 1.6 : k === 1 ? 1.0 : 0.55;
     if (st.phase === "move") return k === 0 ? 0.9 : k === 1 ? 0.6 : 0.4;
-    return 2.6;
+    return 1.4;
   }
   function next() {
     if (st.phase === "plan" || st.phase === "new") st.phase = "switch";

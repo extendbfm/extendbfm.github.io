@@ -249,7 +249,7 @@
           <div class="pl-role" id="pl-role-planner"><span class="k">Planner</span><span class="def">Replan periodically with real-time action chunking applied</span></div>
           <div class="pl-role" id="pl-role-ctrl"><span class="k">Controller</span><span class="def">Track the assigned action chunk step by step with reference forcing</span></div>
         </div>
-        <svg class="rf-svg" id="pl-svg" viewBox="0 0 1000 290" role="img" aria-label="The planner generates an action chunk that starts at the real robot. The controller tracks it step by step, deriving each reference window from the chunk as if the robot had reached the commanded root pose. At every replan the planner generates a new chunk from what the robot senses, keeping the first frames of the previous chunk and blending them into the new ones, so the gap between the assumed and the real root pose does not build up."></svg>
+        <svg class="rf-svg" id="pl-svg" viewBox="0 0 1000 290" role="img" aria-label="The planner generates an action chunk that starts at the real robot. The controller tracks it step by step, deriving each reference window from the chunk as if the robot had reached the commanded root pose. At every replan the planner generates a new chunk from what the robot senses, keeping the first frames of the previous chunk and blending them into the new ones."></svg>
       </div>
     </div>
     </div>
@@ -286,14 +286,15 @@
     <h2>BibTeX</h2>
     <div class="bib-wrap narrow">
       <button class="copy" type="button" id="copybib" aria-label="Copy BibTeX"><svg class="ic"><use href="#i-copy"/></svg></button>
-      <pre class="bib" id="bib">@article{yin2026extendbfm,
-  title   = {Extending Behavior Foundation Models for
-             Interaction-Aware Humanoid Control},
-  author  = {Yin, Kangning and Zeng, Weishuai and Zhuo, Xiang and
-             Zhang, Qiang and Li, Yang and Li, Kailin and
-             Lin, Dahua and Zhou, Ming and Zhang, Weinan},
-  journal = {arXiv preprint},
-  year    = {2026}
+      <pre class="bib" id="bib">@misc{yin2026extendbfm,
+  title        = {Extending Behavior Foundation Models for
+                  Interaction-Aware Humanoid Control},
+  author       = {Yin, Kangning and Zeng, Weishuai and Zhuo, Xiang and
+                  Zhang, Qiang and Li, Yang and Li, Kailin and
+                  Lin, Dahua and Zhou, Ming and Zhang, Weinan},
+  year         = {2026},
+  howpublished = {\url{https://extendbfm.github.io/}},
+  note         = {Project page}
 }</pre>
     </div>
   </section>
@@ -306,6 +307,6 @@
 
 <script src="assets/site.js?v=4"></script>
 <script src="assets/rtc-anim.js?v=22"></script>
-<script src="assets/planner-anim.js?v=10"></script>
+<script src="assets/planner-anim.js?v=11"></script>
 </body>
 </html>
